@@ -1,0 +1,1 @@
+benign poc fixture for head.label verification
