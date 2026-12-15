@@ -1,0 +1,30 @@
+# Minimal repro of lobeHub .github/workflows/test.yml "Upload coverage to Codecov" step:
+# github.event.pull_request.head.label is interpolated unescaped into the shell script
+# on the fork-PR path. Attacker controls the fork branch name (PR head label = owner:branch).
+# Payload arrives via the PR branch name itself (no workflow_dispatch / maintainer inputs).
+name: poc-f0002
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload coverage to Codecov (repro of vulnerable arg building)
+        run: |
+          set -euo pipefail
+          COMMON_ARGS="--git-service github"
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            COMMON_ARGS="$COMMON_ARGS --pr ${{ github.event.pull_request.number }}"
+            COMMON_ARGS="$COMMON_ARGS --sha ${{ github.event.pull_request.head.sha }}"
+            # Fork PR needs username:branch format for tokenless upload
+            if [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+              COMMON_ARGS="$COMMON_ARGS --branch ${{ github.event.pull_request.head.label }}"
+            else
+              COMMON_ARGS="$COMMON_ARGS --branch ${{ github.event.pull_request.head.ref }}"
+            fi
+          fi
+          echo "FINAL_ARGS:$COMMON_ARGS"
